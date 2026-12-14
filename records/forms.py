@@ -23,6 +23,14 @@ class HealthRecordForm(forms.ModelForm):
             "symptoms": "Симптомы",
             "weight_kg": "Вес на осмотре, кг",
         }
+        help_texts = {
+            "pet": "Выберите питомца, к которому относится запись.",
+            "recorded_on": "Укажите дату осмотра; будущие даты не допускаются.",
+            "activity": "Кратко опишите уровень активности питомца.",
+            "appetite": "Опишите аппетит питомца на момент осмотра.",
+            "symptoms": "Перечислите симптомы или укажите, что их нет.",
+            "weight_kg": "Укажите вес в килограммах на дату осмотра.",
+        }
         widgets = {
             "pet": forms.Select(attrs={"class": "form-select"}),
             "recorded_on": forms.DateInput(
@@ -61,3 +69,21 @@ class HealthRecordForm(forms.ModelForm):
         if value is not None and value < 0:
             raise forms.ValidationError("Вес не может быть отрицательным.")
         return value
+
+    def clean(self):
+        cleaned_data = super().clean()
+        pet = cleaned_data.get("pet")
+        weight = cleaned_data.get("weight_kg")
+        recommended_weight = (
+            pet.recommended_weight_kg if pet is not None else None
+        )
+        if (
+            weight is not None
+            and recommended_weight is not None
+            and weight > recommended_weight * 1.5
+        ):
+            raise forms.ValidationError(
+                "Вес на осмотре превышает рекомендованный вес питомца более "
+                "чем в 1,5 раза. Проверьте введённые данные."
+            )
+        return cleaned_data

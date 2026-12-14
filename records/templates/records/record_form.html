@@ -12,6 +12,21 @@
 
 <form method="post" novalidate>
     {% csrf_token %}
+    {% if form.errors %}
+        <div class="alert alert-danger" role="alert" aria-live="polite">
+            <p class="mb-1">Форму не удалось сохранить. Проверьте ошибки ниже:</p>
+            <ul class="mb-0">
+                {% for field in form %}
+                    {% if field.errors %}
+                        <li><a href="#{{ field.id_for_label }}">{{ field.label }}</a></li>
+                    {% endif %}
+                {% endfor %}
+                {% if form.non_field_errors %}
+                    <li><a href="#form-errors">Общая ошибка формы</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    {% endif %}
     {% for field in form %}
         <div class="mb-3">
             <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -25,7 +40,7 @@
         </div>
     {% endfor %}
     {% for error in form.non_field_errors %}
-        <div class="alert alert-danger">{{ error }}</div>
+        <div id="form-errors" class="alert alert-danger">{{ error }}</div>
     {% endfor %}
     <div class="d-flex gap-2 flex-wrap">
         <button type="submit" class="btn btn-primary">
