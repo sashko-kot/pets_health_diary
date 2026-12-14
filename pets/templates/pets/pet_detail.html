@@ -1,7 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}{% if pet %}{{ pet.name }} | Питомец{% else %}Питомец не найден{% endif %}{% endblock %}
-
 {% block content %}
 {% if pet %}
     <p class="eyebrow">Карточка питомца</p>

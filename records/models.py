@@ -4,7 +4,7 @@ from pets.models import Pet
 
 
 class HealthRecord(models.Model):
-    id = models.IntegerField(primary_key=True)
+    id = models.AutoField(primary_key=True)
     pet = models.ForeignKey(
         Pet,
         on_delete=models.PROTECT,

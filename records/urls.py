@@ -1,15 +1,26 @@
 from django.urls import path
 
-from . import views
+from .views import (
+    RecordCreateView,
+    RecordDetailView,
+    RecordUpdateView,
+    RecordsListView,
+    records_search,
+    statistics,
+)
 
 
 app_name = "records"
 
 urlpatterns = [
-    path("", views.records_list, name="records_list"),
-    path("create/", views.record_create, name="record_create"),
-    path("search/", views.records_search, name="records_search"),
-    path("statistics/", views.statistics, name="statistics"),
-    path("<int:record_id>/edit/", views.record_edit, name="record_edit"),
-    path("<int:record_id>/", views.record_detail, name="record_detail"),
+    path("", RecordsListView.as_view(), name="records_list"),
+    path("create/", RecordCreateView.as_view(), name="record_create"),
+    path("search/", records_search, name="records_search"),
+    path("statistics/", statistics, name="statistics"),
+    path(
+        "<int:record_id>/edit/",
+        RecordUpdateView.as_view(),
+        name="record_edit",
+    ),
+    path("<int:record_id>/", RecordDetailView.as_view(), name="record_detail"),
 ]

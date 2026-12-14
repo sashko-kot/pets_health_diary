@@ -47,11 +47,27 @@ class PageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "pets/pets_list.html")
-        self.assertContains(response, "Шуша")
-        self.assertContains(response, "Пончик")
-        self.assertContains(response, "Шиншилла")
-        self.assertContains(response, "Алексей")
-        self.assertContains(response, "Мария")
+        self.assertContains(response, "Ириска")
+        self.assertContains(response, "Гоша")
+        self.assertContains(response, "Всего: 9")
+        self.assertContains(response, "Далее")
+
+        second_page = self.client.get(
+            reverse("pets:pets_list"),
+            {"page": 2},
+        )
+        self.assertContains(second_page, "Шуша")
+        self.assertContains(second_page, "Пончик")
+        self.assertContains(second_page, "Шиншилла")
+
+    def test_pets_pagination_preserves_species_filter(self):
+        response = self.client.get(
+            reverse("pets:pets_list"),
+            {"species": "%"},
+        )
+
+        self.assertEqual(response.context["paginator"].count, 9)
+        self.assertContains(response, "species=%25&amp;page=2")
 
     def test_pet_detail_is_available(self):
         response = self.client.get(reverse("pets:pet_detail", args=[1]))
@@ -73,8 +89,14 @@ class PageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Запись от 12.10.2026")
         self.assertContains(response, "Шуша")
-        self.assertContains(response, "Пончик")
         self.assertContains(response, "Рыжик")
+        self.assertContains(response, "Далее")
+
+        second_page = self.client.get(
+            reverse("records:records_list"),
+            {"page": 2},
+        )
+        self.assertContains(second_page, "Пончик")
 
     def test_json_data_has_rodents_and_records_for_every_pet(self):
         pets = load_pets()

@@ -23,6 +23,13 @@ class HealthRecordForm(forms.ModelForm):
             "symptoms": "Симптомы",
             "weight_kg": "Вес на осмотре, кг",
         }
+        help_texts = {
+            "pet": "Выберите питомца, к которому относится наблюдение.",
+            "recorded_on": "Укажите дату осмотра; будущая дата недопустима.",
+            "weight_kg": (
+                "Вес проверяется относительно рекомендуемого веса питомца."
+            ),
+        }
         widgets = {
             "pet": forms.Select(attrs={"class": "form-select"}),
             "recorded_on": forms.DateInput(
@@ -30,7 +37,9 @@ class HealthRecordForm(forms.ModelForm):
             ),
             "activity": forms.TextInput(attrs={"class": "form-control"}),
             "appetite": forms.TextInput(attrs={"class": "form-control"}),
-            "symptoms": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+            "symptoms": forms.Textarea(
+                attrs={"class": "form-control", "rows": 4}
+            ),
             "weight_kg": forms.NumberInput(
                 attrs={"class": "form-control", "step": "0.01", "min": "0"}
             ),
@@ -41,7 +50,9 @@ class HealthRecordForm(forms.ModelForm):
         if recorded_on is None:
             raise forms.ValidationError("Укажите дату осмотра.")
         if recorded_on > timezone.localdate():
-            raise forms.ValidationError("Дата осмотра не может быть в будущем.")
+            raise forms.ValidationError(
+                "Дата осмотра не может быть в будущем."
+            )
         return recorded_on
 
     def clean_activity(self):
@@ -61,3 +72,18 @@ class HealthRecordForm(forms.ModelForm):
         if value is not None and value < 0:
             raise forms.ValidationError("Вес не может быть отрицательным.")
         return value
+
+    def clean(self):
+        cleaned_data = super().clean()
+        pet = cleaned_data.get("pet")
+        weight = cleaned_data.get("weight_kg")
+        if (
+            pet is not None
+            and weight is not None
+            and weight > pet.recommended_weight_kg * 1.5
+        ):
+            raise forms.ValidationError(
+                "Вес записи превышает рекомендуемый вес питомца более чем "
+                "в 1,5 раза. Проверьте введённые данные."
+            )
+        return cleaned_data

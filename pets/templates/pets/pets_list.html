@@ -1,7 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}Питомцы | Дневник здоровья{% endblock %}
-
 {% block content %}
 <div class="d-flex align-items-end justify-content-between flex-wrap gap-2 mb-4">
     <div>
@@ -10,7 +8,7 @@
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
         <span class="badge rounded-pill text-bg-primary">
-            Всего: {{ pets|length }}
+            Всего: {{ total_count }}
         </span>
         <a href="{% url 'pets:pet_create' %}" class="btn btn-primary btn-sm">Добавить питомца</a>
     </div>
@@ -36,4 +34,5 @@
         </div>
     {% endfor %}
 </div>
+{% include "includes/pagination.html" %}
 {% endblock %}

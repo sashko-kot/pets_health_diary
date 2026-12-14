@@ -1,8 +1,12 @@
 from datetime import date
 from types import SimpleNamespace
 
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from config.utils import DataMixin
 from db.database import get_connection, load_queries
 from models.owners import Owner
 from models.pets import format_weight
@@ -12,20 +16,35 @@ from records.models import HealthRecord as DjangoHealthRecord
 from .forms import HealthRecordForm
 
 
-def records_list(request):
-    query = load_queries()["list_records"]
-    with get_connection() as connection:
-        rows = connection.execute(query).fetchall()
-    context = {"records": [_record_context(row) for row in rows]}
-    return render(request, "records/records_list.html", context)
+class RecordsListView(DataMixin, ListView):
+    template_name = "records/records_list.html"
+    context_object_name = "records"
+    title_page = "Записи"
+    allow_empty = True
+
+    def get_queryset(self):
+        query = load_queries()["list_records"]
+        with get_connection() as connection:
+            rows = connection.execute(query).fetchall()
+        records = [_record_context(row) for row in rows]
+        self.total_count = len(records)
+        return records
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["total_count"] = self.total_count
+        return context
 
 
 def _record_context(row):
     record = HealthRecord(
-        id=row["id"], pet_id=row["pet_id"],
+        id=row["id"],
+        pet_id=row["pet_id"],
         recorded_on=date.fromisoformat(row["recorded_on"]),
-        activity=row["activity"], appetite=row["appetite"],
-        symptoms=row["symptoms"], weight_kg=row["weight_kg"],
+        activity=row["activity"],
+        appetite=row["appetite"],
+        symptoms=row["symptoms"],
+        weight_kg=row["weight_kg"],
     )
     pet = SimpleNamespace(
         id=record.pet_id,
@@ -41,19 +60,45 @@ def _record_context(row):
     }
 
 
-def record_detail(request, record_id):
-    query = load_queries()["record_detail"]
-    with get_connection() as connection:
-        row = connection.execute(query, (record_id,)).fetchone()
-    if row is None:
-        return render(
-            request,
-            "records/record_detail.html",
-            status=404,
-        )
+class RecordDetailView(DataMixin, DetailView):
+    template_name = "records/record_detail.html"
+    context_object_name = "record"
+    pk_url_kwarg = "record_id"
+    title_page = "Запись дневника"
 
-    context = _record_context(row)
-    return render(request, "records/record_detail.html", context)
+    def get(self, request, *args, **kwargs):
+        try:
+            self.object = self.get_object()
+        except Http404:
+            self.object = None
+            return self.render_to_response(
+                self.get_context_data(),
+                status=404,
+            )
+        return self.render_to_response(self.get_context_data())
+
+    def get_object(self, queryset=None):
+        query = load_queries()["record_detail"]
+        record_id = self.kwargs[self.pk_url_kwarg]
+        with get_connection() as connection:
+            row = connection.execute(query, (record_id,)).fetchone()
+        if row is None:
+            raise Http404("Запись не найдена")
+        self.detail_context = _record_context(row)
+        return self.detail_context["record"]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.object is None:
+            return self.get_mixin_context(context, title="Запись не найдена")
+        context.update(self.detail_context)
+        return self.get_mixin_context(
+            context,
+            title=(
+                "Запись от "
+                f"{self.object.recorded_on.strftime('%d.%m.%Y')}"
+            ),
+        )
 
 
 def records_search(request):
@@ -94,28 +139,31 @@ def statistics(request):
     })
 
 
-def record_create(request):
-    if request.method == "POST":
-        form = HealthRecordForm(request.POST)
-        if form.is_valid():
-            record = form.save()
-            return redirect("records:record_detail", record_id=record.id)
-    else:
-        form = HealthRecordForm()
-    return render(request, "records/record_form.html", {"form": form, "is_edit": False})
+class RecordCreateView(DataMixin, CreateView):
+    model = DjangoHealthRecord
+    form_class = HealthRecordForm
+    template_name = "records/record_form.html"
+    title_page = "Добавить запись"
+    extra_context = {"is_edit": False}
+
+    def get_success_url(self):
+        return reverse(
+            "records:record_detail",
+            kwargs={"record_id": self.object.pk},
+        )
 
 
-def record_edit(request, record_id):
-    record = get_object_or_404(DjangoHealthRecord, pk=record_id)
-    if request.method == "POST":
-        form = HealthRecordForm(request.POST, instance=record)
-        if form.is_valid():
-            record = form.save()
-            return redirect("records:record_detail", record_id=record.id)
-    else:
-        form = HealthRecordForm(instance=record)
-    return render(
-        request,
-        "records/record_form.html",
-        {"form": form, "is_edit": True, "record": record},
-    )
+class RecordUpdateView(DataMixin, UpdateView):
+    model = DjangoHealthRecord
+    form_class = HealthRecordForm
+    template_name = "records/record_form.html"
+    pk_url_kwarg = "record_id"
+    context_object_name = "record"
+    title_page = "Редактировать запись"
+    extra_context = {"is_edit": True}
+
+    def get_success_url(self):
+        return reverse(
+            "records:record_detail",
+            kwargs={"record_id": self.object.pk},
+        )

@@ -1,7 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}{% if record %}Запись от {{ record.recorded_on|date:"d.m.Y" }}{% else %}Запись не найдена{% endif %}{% endblock %}
-
 {% block content %}
 {% if record %}
     <p class="eyebrow">Запись дневника №{{ record.id }}</p>
