@@ -2,9 +2,10 @@ from datetime import date
 from types import SimpleNamespace
 
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.views.decorators.http import require_POST
 
 from config.utils import DataMixin
 from db.database import get_connection, load_queries
@@ -167,3 +168,10 @@ class RecordUpdateView(DataMixin, UpdateView):
             "records:record_detail",
             kwargs={"record_id": self.object.pk},
         )
+
+
+@require_POST
+def record_delete(request, record_id):
+    record = get_object_or_404(DjangoHealthRecord, pk=record_id)
+    record.delete()
+    return redirect("records:records_list")

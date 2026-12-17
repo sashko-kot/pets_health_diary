@@ -5,6 +5,7 @@ from .views import (
     RecordDetailView,
     RecordUpdateView,
     RecordsListView,
+    record_delete,
     records_search,
     statistics,
 )
@@ -22,5 +23,6 @@ urlpatterns = [
         RecordUpdateView.as_view(),
         name="record_edit",
     ),
+    path("<int:record_id>/delete/", record_delete, name="record_delete"),
     path("<int:record_id>/", RecordDetailView.as_view(), name="record_detail"),
 ]

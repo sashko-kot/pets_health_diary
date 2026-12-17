@@ -30,6 +30,16 @@
             <a href="{% url 'records:record_edit' record.id %}" class="btn btn-primary">
                 Редактировать запись
             </a>
+            <form
+                method="post"
+                action="{% url 'records:record_delete' record.id %}"
+                onsubmit="return confirm('Удалить эту запись? Это действие нельзя отменить.');"
+            >
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger">
+                    Удалить запись
+                </button>
+            </form>
         </div>
     </article>
 {% else %}

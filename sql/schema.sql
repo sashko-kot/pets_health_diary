@@ -28,3 +28,34 @@ CREATE TABLE IF NOT EXISTS health_records (
 CREATE INDEX IF NOT EXISTS idx_pets_owner_id ON pets(owner_id);
 CREATE INDEX IF NOT EXISTS idx_health_records_pet_date
     ON health_records(pet_id, recorded_on DESC);
+
+CREATE TRIGGER IF NOT EXISTS prevent_duplicate_health_record_insert
+BEFORE INSERT ON health_records
+FOR EACH ROW
+WHEN EXISTS (
+    SELECT 1
+    FROM health_records
+    WHERE pet_id = NEW.pet_id
+      AND recorded_on = NEW.recorded_on
+)
+BEGIN
+    SELECT RAISE(ABORT, 'health record already exists for this pet and date');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_duplicate_health_record_update
+BEFORE UPDATE OF pet_id, recorded_on ON health_records
+FOR EACH ROW
+WHEN (
+    NEW.pet_id IS NOT OLD.pet_id
+    OR NEW.recorded_on IS NOT OLD.recorded_on
+)
+AND EXISTS (
+    SELECT 1
+    FROM health_records
+    WHERE pet_id = NEW.pet_id
+      AND recorded_on = NEW.recorded_on
+      AND id != OLD.id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'health record already exists for this pet and date');
+END;

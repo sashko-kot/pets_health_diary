@@ -25,7 +25,10 @@ class HealthRecordForm(forms.ModelForm):
         }
         help_texts = {
             "pet": "Выберите питомца, к которому относится наблюдение.",
-            "recorded_on": "Укажите дату осмотра; будущая дата недопустима.",
+            "recorded_on": (
+                "Укажите дату осмотра. Для питомца может быть только одна "
+                "запись за день."
+            ),
             "weight_kg": (
                 "Вес проверяется относительно рекомендуемого веса питомца."
             ),
@@ -76,7 +79,35 @@ class HealthRecordForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         pet = cleaned_data.get("pet")
+        recorded_on = cleaned_data.get("recorded_on")
         weight = cleaned_data.get("weight_kg")
+        same_existing_pet_day = (
+            self.instance.pk is not None
+            and pet is not None
+            and recorded_on == self.instance.recorded_on
+            and pet.pk == self.instance.pet_id
+        )
+        if (
+            pet is not None
+            and recorded_on is not None
+            and not same_existing_pet_day
+        ):
+            records_for_day = HealthRecord.objects.filter(
+                pet=pet,
+                recorded_on=recorded_on,
+            )
+            if self.instance.pk is not None:
+                records_for_day = records_for_day.exclude(
+                    pk=self.instance.pk
+                )
+            if records_for_day.exists():
+                self.add_error(
+                    "recorded_on",
+                    forms.ValidationError(
+                        "Для этого питомца на выбранную дату запись уже "
+                        "существует."
+                    ),
+                )
         if (
             pet is not None
             and weight is not None
