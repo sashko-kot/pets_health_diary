@@ -8,33 +8,16 @@ from pets.models import Pet
 from records.models import HealthRecord
 from .models import User
 
-class OwnerChoiceFormMixin:
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["owner_id"] = forms.TypedChoiceField(
-            label="Владелец", coerce=int, empty_value=None, required=False,
-            choices=[("", "---------")] + list(Owner.objects.order_by("name").values_list("pk", "name")),
-        )
-        self.fields["owner_id"].initial = self.instance.owner_id
-
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
     fieldsets = UserAdmin.fieldsets + (
-        ("Дневник питомцев", {"fields": ("display_name", "owner_id", "owner_pets", "owner_records")}),
+        ("Дневник питомцев", {"fields": ("display_name", "owner_pets", "owner_records")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("Дневник питомцев", {"fields": ("display_name", "owner_id")}),
+        ("Дневник питомцев", {"fields": ("display_name")}),
     )
     readonly_fields = ("owner_pets", "owner_records")
-    list_display = UserAdmin.list_display + ("display_name", "owner_name")
-
-    def get_form(self, request, obj=None, **kwargs):
-        base = super().get_form(request, obj, **kwargs)
-        return type("OwnerChoiceForm", (OwnerChoiceFormMixin, base), {})
-
-    @admin.display(description="Владелец")
-    def owner_name(self, obj):
-        return Owner.objects.filter(pk=obj.owner_id).values_list("name", flat=True).first() or "—"
+    list_display = UserAdmin.list_display + ("display_name",)
 
     @admin.display(description="Питомцы владельца")
     def owner_pets(self, obj):
