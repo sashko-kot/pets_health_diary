@@ -1,9 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from django import forms
 from django.utils.html import format_html_join
 from django.urls import reverse
-from owners.models import Owner
 from pets.models import Pet
 from records.models import HealthRecord
 from .models import User
@@ -14,7 +12,7 @@ class CustomUserAdmin(UserAdmin):
         ("Дневник питомцев", {"fields": ("display_name", "owner_pets", "owner_records")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ("Дневник питомцев", {"fields": ("display_name")}),
+        ("Дневник питомцев", {"fields": ("display_name",)}),
     )
     readonly_fields = ("owner_pets", "owner_records")
     list_display = UserAdmin.list_display + ("display_name",)

@@ -3,6 +3,8 @@ from django.db import migrations
 def import_owners(apps, schema_editor):
     User = apps.get_model("users", "User")
     alias = schema_editor.connection.alias
+    if "owners" not in schema_editor.connection.introspection.table_names():
+        return
     with schema_editor.connection.cursor() as cursor:
         cursor.execute("SELECT id, name, email FROM owners")
         owners = cursor.fetchall()
