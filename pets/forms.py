@@ -9,7 +9,6 @@ class PetForm(forms.ModelForm):
         fields = [
             "name",
             "species",
-            "owner",
             "weight_kg",
             "recommended_weight_kg",
         ]

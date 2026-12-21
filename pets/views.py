@@ -1,3 +1,5 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from datetime import date
 
 from django.http import Http404
@@ -14,7 +16,7 @@ from pets.models import Pet as DjangoPet
 from .forms import PetForm
 
 
-class PetsListView(DataMixin, ListView):
+class PetsListView(LoginRequiredMixin, DataMixin, ListView):
     template_name = "pets/pets_list.html"
     context_object_name = "pets"
     title_page = "Питомцы"
@@ -34,6 +36,8 @@ class PetsListView(DataMixin, ListView):
 
         pets = []
         for row in rows:
+            if row['owner_id'] != self.request.user.owner_id:
+                continue
             pet = Pet(
                 id=row["id"],
                 name=row["name"],
@@ -59,7 +63,7 @@ class PetsListView(DataMixin, ListView):
         return context
 
 
-class PetDetailView(DataMixin, DetailView):
+class PetDetailView(LoginRequiredMixin, DataMixin, DetailView):
     template_name = "pets/pet_detail.html"
     context_object_name = "pet"
     pk_url_kwarg = "pet_id"
@@ -89,7 +93,7 @@ class PetDetailView(DataMixin, DetailView):
                 ).fetchall()
                 if row else []
             )
-        if row is None:
+        if row is None or row['owner_id'] != self.request.user.owner_id:
             raise Http404("Питомец не найден")
 
         pet = Pet(
@@ -135,7 +139,13 @@ class PetDetailView(DataMixin, DetailView):
         )
 
 
-class PetCreateView(DataMixin, CreateView):
+class PetCreateView(LoginRequiredMixin, DataMixin, CreateView):
+    def form_valid(self, form):
+        if self.request.user.owner_id is None:
+            raise PermissionDenied
+        form.instance.owner_id = self.request.user.owner_id
+        return super().form_valid(form)
+
     model = DjangoPet
     form_class = PetForm
     template_name = "pets/pet_form.html"
@@ -146,7 +156,10 @@ class PetCreateView(DataMixin, CreateView):
         return reverse("pets:pet_detail", kwargs={"pet_id": self.object.pk})
 
 
-class PetUpdateView(DataMixin, UpdateView):
+class PetUpdateView(LoginRequiredMixin, DataMixin, UpdateView):
+    def get_queryset(self):
+        return DjangoPet.objects.filter(owner_id=self.request.user.owner_id)
+
     model = DjangoPet
     form_class = PetForm
     template_name = "pets/pet_form.html"

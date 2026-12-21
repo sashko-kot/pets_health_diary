@@ -1,3 +1,5 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.decorators import login_required, permission_required
 from datetime import date
 from types import SimpleNamespace
 
@@ -17,7 +19,7 @@ from records.models import HealthRecord as DjangoHealthRecord
 from .forms import HealthRecordForm
 
 
-class RecordsListView(DataMixin, ListView):
+class RecordsListView(LoginRequiredMixin, DataMixin, ListView):
     template_name = "records/records_list.html"
     context_object_name = "records"
     title_page = "Записи"
@@ -27,7 +29,7 @@ class RecordsListView(DataMixin, ListView):
         query = load_queries()["list_records"]
         with get_connection() as connection:
             rows = connection.execute(query).fetchall()
-        records = [_record_context(row) for row in rows]
+        records = [_record_context(row) for row in rows if row['owner_id'] == self.request.user.owner_id]
         self.total_count = len(records)
         return records
 
@@ -61,7 +63,7 @@ def _record_context(row):
     }
 
 
-class RecordDetailView(DataMixin, DetailView):
+class RecordDetailView(LoginRequiredMixin, DataMixin, DetailView):
     template_name = "records/record_detail.html"
     context_object_name = "record"
     pk_url_kwarg = "record_id"
@@ -83,7 +85,7 @@ class RecordDetailView(DataMixin, DetailView):
         record_id = self.kwargs[self.pk_url_kwarg]
         with get_connection() as connection:
             row = connection.execute(query, (record_id,)).fetchone()
-        if row is None:
+        if row is None or row['owner_id'] != self.request.user.owner_id:
             raise Http404("Запись не найдена")
         self.detail_context = _record_context(row)
         return self.detail_context["record"]
@@ -102,6 +104,7 @@ class RecordDetailView(DataMixin, DetailView):
         )
 
 
+@login_required
 def records_search(request):
     symptom = request.GET.get("symptom", "").strip()
     date_from = request.GET.get("date_from", "").strip()
@@ -116,13 +119,15 @@ def records_search(request):
         with get_connection() as connection:
             rows = connection.execute(query, (f"%{symptom}%",)).fetchall()
     return render(request, "records/records_search.html", {
-        "records": [_record_context(row) for row in rows],
+        "records": [_record_context(row) for row in rows if row["owner_id"] == request.user.owner_id],
         "symptom": symptom,
         "date_from": date_from,
         "date_to": date_to,
     })
 
 
+@login_required
+@permission_required('users.manage_diary', raise_exception=True)
 def statistics(request):
     queries = load_queries()
     with get_connection() as connection:
@@ -140,7 +145,12 @@ def statistics(request):
     })
 
 
-class RecordCreateView(DataMixin, CreateView):
+class RecordCreateView(LoginRequiredMixin, DataMixin, CreateView):
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields["pet"].queryset = form.fields["pet"].queryset.filter(owner_id=self.request.user.owner_id)
+        return form
+
     model = DjangoHealthRecord
     form_class = HealthRecordForm
     template_name = "records/record_form.html"
@@ -154,7 +164,14 @@ class RecordCreateView(DataMixin, CreateView):
         )
 
 
-class RecordUpdateView(DataMixin, UpdateView):
+class RecordUpdateView(LoginRequiredMixin, DataMixin, UpdateView):
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields["pet"].queryset = form.fields["pet"].queryset.filter(owner_id=self.request.user.owner_id)
+        return form
+    def get_queryset(self):
+        return DjangoHealthRecord.objects.filter(pet__owner_id=self.request.user.owner_id)
+
     model = DjangoHealthRecord
     form_class = HealthRecordForm
     template_name = "records/record_form.html"
@@ -170,8 +187,9 @@ class RecordUpdateView(DataMixin, UpdateView):
         )
 
 
+@login_required
 @require_POST
 def record_delete(request, record_id):
-    record = get_object_or_404(DjangoHealthRecord, pk=record_id)
+    record = get_object_or_404(DjangoHealthRecord, pk=record_id, pet__owner_id=request.user.owner_id)
     record.delete()
     return redirect("records:records_list")
